@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BDCC Data Relations</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&family=Red+Hat+Text:wght@400;500;700&family=Red+Hat+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical reference for a 6-person project group
+   IDEA an engineering schema sheet pinned to the team wall
+   PICTURE the UML class diagram of the nine CSVs, drawn on a white sheet
+   COLOUR oxford blue band, white sheet, magenta for the reconciliation spine and gaps
+   TYPE Red Hat Display + Red Hat Text, Red Hat Mono for column names
+   LAYOUT blue band with title and key figures, then the full-width sheet; tables below in two columns on laptop, stacked on phone */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--ink:light-dark(#0b1630,#e8ecf7);--mute:light-dark(#4a5675,#a3add0);--band:#0b1f4b;--bandink:#ffffff;--sheet:#ffffff;--rule:light-dark(#d5dbea,#22305a);--panel:light-dark(#ffffff,#0e1a3d);--mag:light-dark(#c80e54,#ff4d8d);--blue:light-dark(#1d3f9a,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink);margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px));padding-bottom:110px}
+.head{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:end}
+h1{font:800 clamp(32px,4.6vw,50px)/1.05 "Red Hat Display",sans-serif;letter-spacing:-.02em;margin:0 0 14px}
+.lede{margin:0;max-width:62ch;color:#c9d3f0;font-size:17px}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.18)}
+.figs div{background:var(--band);padding:14px 16px}
+.figs b{display:block;font:700 30px/1.1 "Red Hat Display",sans-serif;white-space:nowrap}
+.figs .hot b{color:#ff4d8d}
+.figs span{font-size:14px;color:#c9d3f0}
+.sheetband{margin-top:-90px;padding-top:0}
+.sheet{background:var(--sheet);color:#0b1630;border:1px solid #c9d1e6;box-shadow:0 1px 0 rgba(11,31,75,.08)}
+.sheethead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 24px;padding:14px 20px;border-bottom:1px solid #dde2ef;font-size:14px;color:#4a5675}
+.sheethead strong{color:#0b1630;font:700 16px "Red Hat Display",sans-serif}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px}
+.key i{display:inline-block;width:26px;height:0;border-top:2px solid #0b1630;vertical-align:middle;margin-right:6px}
+.key .d i{border-top-style:dashed;border-color:#8792ad}
+.scroll{overflow-x:auto}
+.mermaid{margin:0;padding:20px;min-width:860px;background:#fff;color:#0b1630;font-size:14px;text-align:center}
+h2{font:700 clamp(22px,2.4vw,28px)/1.15 "Red Hat Display",sans-serif;letter-spacing:-.01em;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 18px;max-width:70ch}
+code,.m{font-family:"Red Hat Mono",ui-monospace,monospace;font-size:14px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--panel)}
+th{text-align:left;font-weight:700;font-size:14px;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.gap td:first-child{box-shadow:inset 3px 0 0 var(--mag)}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border:1px solid var(--rule);border-radius:3px;white-space:nowrap}
+.tag.core{border-color:var(--blue);color:var(--blue)}
+.tag.out{color:var(--mute)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+.lin{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:13.5em minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-size:15px}
+.bar{height:14px;background:var(--rule)}
+.bar i{display:block;height:100%;background:var(--blue)}
+.row.o .bar i{background:color-mix(in srgb,var(--mute) 55%,transparent)}
+.row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rules{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.rules li{padding-left:16px;border-left:2px solid var(--rule)}
+.rules li.mag{border-color:var(--mag)}
+.rules b{display:block;font-family:"Red Hat Display",sans-serif}
+@media(max-width:900px){.head,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) 4em}.row .bar{grid-column:1/-1;grid-row:2}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 4px;text-align:right}.stack td::before{content:attr(data-l);font-weight:700;color:var(--mute);text-align:left}.figs b{font-size:26px}}
+</style>
+
+</head>
+<body>
+<section class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>How the nine development files connect</h1>
+      <p class="lede">One transaction spine runs from the gateway request, through the reference mappings, to processor events and settlement lines. Terminal assignments give the bank, and the delivery manifest gives every row its arrival time. Every join below was checked against <code style="color:#fff">development_N</code>.</p>
+    </div>
+    <div class="figs">
+      <div><b>10,000</b><span>gateway keys (system + reference)</span></div>
+      <div><b>20,029</b><span>reference mappings, all resolve to a gateway key</span></div>
+      <div class="hot"><b>125</b><span>settlement lines with no mapping: UNLINKED</span></div>
+      <div><b>1 of 2</b><span>terminal assignments valid at each request time</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band sheetband">
+  <div class="wrap sheet">
+    <div class="sheethead">
+      <strong>UML class diagram: development_N</strong>
+      <span class="key"><span><i></i>used for reconciliation</span><span class="d"><i></i>out of scope or shared code list</span></span>
+    </div>
+    <div class="scroll">
+<pre class="mermaid">
+classDiagram
+direction LR
+class gateway_requests {
+  &lt;&lt;gateway&gt;&gt;
+  string gateway_system PK
+  string gateway_reference PK
+  timestamp request_timestamp
+  string terminal_system FK
+  string terminal_id FK
+  string operation_cd
+  string currency_cd
+  int requested_amount_minor
+  string response_cd
+  string delivery_id FK
+  14 more descriptive columns
+}
+class reference_mappings {
+  &lt;&lt;bridge&gt;&gt;
+  string mapping_system PK
+  string mapping_id PK
+  int version PK
+  string from_system FK
+  string from_reference FK
+  string gateway_system FK
+  string gateway_reference FK
+  timestamp effective_at
+  string delivery_id FK
+}
+class processor_events {
+  &lt;&lt;processor&gt;&gt;
+  string processor_system PK
+  string event_id PK
+  int version PK
+  string processor_reference FK
+  string event_type
+  timestamp effective_at
+  int amount_minor
+  string currency_cd
+  timestamp settlement_due_at
+  string related_event_id FK
+  string delivery_id FK
+}
+class refund_events {
+  &lt;&lt;processor&gt;&gt;
+  string processor_system PK
+  string refund_id PK
+  int version PK
+  string processor_reference FK
+  string capture_event_id FK
+  string refund_status
+  timestamp effective_at
+  int amount_minor
+  string currency_cd
+  string delivery_id FK
+}
+class settlement_lines {
+  &lt;&lt;settlement&gt;&gt;
+  string provider_system PK
+  string posting_id PK
+  int version PK
+  string provider_reference FK
+  string posting_type
+  timestamp effective_at
+  date booking_date
+  string bank_id
+  string currency_cd
+  int signed_amount_minor
+  string delivery_id FK
+}
+class terminal_assignments {
+  &lt;&lt;reference&gt;&gt;
+  string terminal_system PK
+  string assignment_id PK
+  string terminal_id
+  string merchant_id
+  string acquiring_bank_id
+  string country_cd
+  timestamp valid_from
+  timestamp valid_to
+  string delivery_id FK
+}
+class terminal_service_tickets {
+  &lt;&lt;out of scope&gt;&gt;
+  string terminal_system PK
+  string ticket_id PK
+  string terminal_id FK
+  timestamp opened_at
+  timestamp closed_at
+  string issue_category
+  string ticket_status
+  string delivery_id FK
+}
+class merchant_campaigns {
+  &lt;&lt;out of scope&gt;&gt;
+  string merchant_system PK
+  string campaign_id PK
+  string merchant_id FK
+  date campaign_start
+  date campaign_end
+  string offer_type
+  int discount_basis_points
+  string delivery_id FK
+}
+class delivery_manifests {
+  &lt;&lt;lineage&gt;&gt;
+  string delivery_id PK
+  string source_table
+  string source_file
+  timestamp delivered_at
+  string logical_batch
+  int declared_row_count
+}
+reference_mappings "1..2" --> "1" gateway_requests : gateway_system, gateway_reference
+reference_mappings "0..1" --> "1..4" processor_events : from PRxx reference
+reference_mappings "0..1" --> "0..4" settlement_lines : from STxx reference
+refund_events "0..*" --> "1" reference_mappings : from PRxx reference
+refund_events "0..*" --> "1" processor_events : processor_system, capture_event_id
+processor_events "0..1" --> "1" processor_events : REVERSAL processor_system, related_event_id
+gateway_requests "0..*" --> "1" terminal_assignments : terminal at request_timestamp
+terminal_service_tickets "0..*" ..> "1..2" terminal_assignments : terminal_system, terminal_id
+merchant_campaigns "0..*" ..> "1..*" terminal_assignments : system suffix, merchant_id
+settlement_lines ..> terminal_assignments : bank_id same codes as acquiring_bank_id
+gateway_requests "1..*" --> "1" delivery_manifests : delivery_id
+reference_mappings "1..*" --> "1" delivery_manifests : delivery_id
+processor_events "1..*" --> "1" delivery_manifests : delivery_id
+refund_events "1..*" --> "1" delivery_manifests : delivery_id
+settlement_lines "1..*" --> "1" delivery_manifests : delivery_id
+terminal_assignments "1..*" --> "1" delivery_manifests : delivery_id
+terminal_service_tickets "1..*" ..> "1" delivery_manifests : delivery_id
+merchant_campaigns "1..*" ..> "1" delivery_manifests : delivery_id
+</pre>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Each relationship, with its join and what the data showed</h2>
+    <p class="sub">Multiplicities are counted on business keys (system + reference), not on raw rows, so duplicate deliveries and version 2 rows do not inflate them.</p>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>From</th><th>To</th><th>Join on</th><th>Multiplicity</th><th>Checked in development_N</th></tr></thead>
+      <tbody>
+        <tr><td data-l="From"><code>reference_mappings</code></td><td data-l="To"><code>gateway_requests</code></td><td data-l="Join"><code>gateway_system, gateway_reference</code></td><td data-l="Multiplicity" class="n">1..2 → 1</td><td data-l="Checked">20,029 of 20,029 resolve. 9,803 keys have one PR and one ST mapping; 84 have PR only. Keys with 3 rows are duplicate deliveries</td></tr>
+        <tr><td data-l="From"><code>reference_mappings</code></td><td data-l="To"><code>processor_events</code></td><td data-l="Join"><code>from_system, from_reference</code> = <code>processor_system, processor_reference</code></td><td data-l="Multiplicity" class="n">0..1 → 1..4</td><td data-l="Checked">All 10,000 processor references are mapped, each by exactly one mapping after removing 114 duplicate deliveries; usually 2 events each (authorisation + capture)</td></tr>
+        <tr class="gap"><td data-l="From"><code>reference_mappings</code></td><td data-l="To"><code>settlement_lines</code></td><td data-l="Join"><code>from_system, from_reference</code> = <code>provider_system, provider_reference</code></td><td data-l="Multiplicity" class="n">0..1 → 0..4</td><td data-l="Checked">678 ST mappings have no line yet (pending or overdue). 125 lines have no mapping (unlinked)</td></tr>
+        <tr><td data-l="From"><code>refund_events</code></td><td data-l="To"><code>processor_events</code></td><td data-l="Join"><code>processor_system, capture_event_id</code> = <code>processor_system, event_id</code></td><td data-l="Multiplicity" class="n">* → 1</td><td data-l="Checked">1,954 of 1,954 point at a capture in the same system and reference. v1 = REQUESTED, v2 = COMPLETED</td></tr>
+        <tr><td data-l="From"><code>refund_events</code></td><td data-l="To"><code>reference_mappings</code></td><td data-l="Join"><code>processor_system, processor_reference</code> = <code>from_system, from_reference</code></td><td data-l="Multiplicity" class="n">* → 1</td><td data-l="Checked">All 1,108 refunded references are mapped. Same route to the gateway as their capture</td></tr>
+        <tr class="gap"><td data-l="From"><code>processor_events</code></td><td data-l="To"><code>processor_events</code></td><td data-l="Join"><code>processor_system, related_event_id</code> = <code>processor_system, event_id</code></td><td data-l="Multiplicity" class="n">0..1 → 1</td><td data-l="Checked">Only the 304 REVERSAL rows set it, and all point at a CAPTURE. 173 event ids repeat across systems, so the id alone is not a key</td></tr>
+        <tr><td data-l="From"><code>gateway_requests</code></td><td data-l="To"><code>terminal_assignments</code></td><td data-l="Join"><code>terminal_system, terminal_id</code> and <code>valid_from ≤ request_timestamp &lt; valid_to</code></td><td data-l="Multiplicity" class="n">* → 1</td><td data-l="Checked">Each terminal has 2 assignments; every one of 10,105 requests hits exactly 1, and its <code>terminal_country_cd</code> equals the assignment's <code>country_cd</code></td></tr>
+        <tr><td data-l="From"><code>terminal_service_tickets</code></td><td data-l="To"><code>terminal_assignments</code></td><td data-l="Join"><code>terminal_system, terminal_id</code></td><td data-l="Multiplicity" class="n">* → 1..2</td><td data-l="Checked">All 30,000 match a terminal, but carry no money <span class="tag out">out of scope</span></td></tr>
+        <tr><td data-l="From"><code>merchant_campaigns</code></td><td data-l="To"><code>terminal_assignments</code></td><td data-l="Join">suffix of <code>merchant_system</code> = suffix of <code>terminal_system</code>, <code>merchant_id</code></td><td data-l="Multiplicity" class="n">* → 1..*</td><td data-l="Checked">All 3,750 campaigns match. Each of the 250 merchants has terminals in all 5 systems. Discounts are not settlement <span class="tag out">out of scope</span></td></tr>
+        <tr><td data-l="From">each of the 8 tables</td><td data-l="To"><code>delivery_manifests</code></td><td data-l="Join"><code>delivery_id</code>, and <code>source_table</code> = the table's name</td><td data-l="Multiplicity" class="n">1..* → 1</td><td data-l="Checked">Every row finds its delivery, in the right table. All 829 deliveries have rows, and each <code>declared_row_count</code> equals the rows delivered (duplicates included)</td></tr>
+        <tr><td data-l="From"><code>delivery_manifests</code></td><td data-l="To">itself</td><td data-l="Join"><code>logical_batch</code>, <code>source_file</code></td><td data-l="Multiplicity" class="n">none</td><td data-l="Checked"><code>logical_batch</code> equals <code>delivery_id</code> and <code>source_file</code> is <code>source_table</code>.csv on all 829 rows, so they add no extra link</td></tr>
+        <tr><td data-l="From"><code>gateway_requests</code></td><td data-l="To">none</td><td data-l="Join"><code>customer_id, card_token, issuer_bank_id, device_id, service_id</code></td><td data-l="Multiplicity" class="n">none</td><td data-l="Checked">No file describes these codes, so they are attributes, not relations. <code>issuer_bank_id</code> (ISS01 to ISS08) is not the settlement bank</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap two">
+    <div>
+      <h2>Delivery lineage</h2>
+      <p class="sub"><code>delivery_manifests</code> (829 deliveries) is the parent of every row. Its <code>delivered_at</code> decides whether a row is in the C1 or C2 snapshot. Every delivery's <code>declared_row_count</code> matches the rows actually delivered.</p>
+      <div class="lin" id="lin"></div>
+    </div>
+    <div>
+      <h2>Rules the diagram implies</h2>
+      <ul class="rules">
+        <li class="mag"><b>Always join on system + reference</b>The same <code>gateway_reference</code> appears under different gateway systems. A reference alone is not a key, and neither is an <code>event_id</code>: 173 repeat across processor systems.</li>
+        <li><b>System suffixes line up</b>GW01, ACQ01, MAP01, PR01 and ST01 belong together. This holds on every gateway request and every mapping.</li>
+        <li><b>Versions replace, never add</b><code>processor_events</code>, <code>refund_events</code> and <code>settlement_lines</code> carry <code>version</code> in their key. Keep the latest version visible at the cutoff.</li>
+        <li><b>Bank comes from the terminal at the time of the request</b>Use the temporal join to <code>terminal_assignments</code>. For unlinked lines, use the settlement <code>bank_id</code>, or UNKNOWN when it is blank (10 lines).</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+{
+try{
+  const todo=[...document.querySelectorAll("pre.mermaid")].filter(p=>!p.querySelector("svg")&&!p.hasAttribute("data-processed"));
+  if(window.mermaid&&todo.length){mermaid.initialize({startOnLoad:false,theme:"default",securityLevel:"loose",themeVariables:{lineColor:"#0b1630",fontFamily:"Red Hat Text, sans-serif"}});mermaid.run({nodes:todo});}
+}catch(e){console.error(e)}
+}
+</script>
+<script>
+{
+const d=[["settlement_lines",180,11522,1],["processor_events",160,20900,1],["reference_mappings",160,20029,1],["refund_events",159,1954,1],["gateway_requests",155,10105,1],["terminal_assignments",5,10000,1],["merchant_campaigns",5,3750,0],["terminal_service_tickets",5,30000,0]];
+const max=180;
+document.getElementById("lin").innerHTML='<div class="row" style="color:var(--mute);font-size:14px"><span>Table</span><span>Deliveries</span><span class="v">Rows</span></div>'+d.map(r=>`<div class="row${r[3]?"":" o"}"><code>${r[0]}</code><div class="bar" title="${r[1]} deliveries"><i style="width:${Math.max(2,r[1]/max*100)}%"></i></div><span class="v">${r[2].toLocaleString("en")}</span></div>`).join("");
+}
+</script>
+
+</body>
+</html>

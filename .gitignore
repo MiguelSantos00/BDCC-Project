@@ -1,0 +1,7 @@
+# Full release (~2.5 GB, files up to ~850 MB): too big for GitHub (100 MB per-file limit).
+# Upload it straight to the Databricks Volume instead (databricks fs cp).
+BDCC_GROUP_N/full_N/
+
+# Python
+__pycache__/
+*.pyc

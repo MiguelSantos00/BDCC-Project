@@ -1,0 +1,7 @@
+# Keep the build context tiny: send only what the image needs.
+# Without this, `docker build` would upload the 2.5 GB full release every time.
+*
+!Dockerfile
+!requirements.txt
+!validation/validate.py
+!validation/schemas.py
