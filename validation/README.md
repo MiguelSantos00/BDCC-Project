@@ -66,10 +66,10 @@ Resultado: `BDCC_GROUP_N/validation_output/development/run_record.json` e `issue
 
 **Release completa:** montar `full_N` e mudar o nome da execução.
 
-```bash
-docker run --rm \
-  -v "$PWD/BDCC_GROUP_N/full_N:/input:ro" \
-  -v "$PWD/BDCC_GROUP_N/validation_output:/output" \
+```powershell
+docker run --rm `
+  -v "$PWD/BDCC_GROUP_N/full_N:/input:ro" `
+  -v "$PWD/BDCC_GROUP_N/validation_output:/output" `
   bdcc-validator --input /input --output-dir /output --run full
 ```
 
