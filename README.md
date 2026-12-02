@@ -284,7 +284,7 @@ Um único parâmetro, **`cutoff_ts`**, gera C1 e C2 com o mesmo código.
     - filtrar por `delivered_at <= cutoff_ts` e `effective_at <= cutoff_ts`;
     - converter tipos (timestamps, inteiros) sem perder os zeros à esquerda das referências; valores e datas que não convertem (`not_recorded`, `2026-99-99`) vão para a quarentena, não são descartados;
     - remover duplicados exatos e ficar com a versão mais alta por chave;
-    - pôr em quarentena os conflitos da mesma versão (o `issues.csv` do validador lista-os);
+    - pôr em quarentena os conflitos da mesma versão. O Silver deteta-os ele próprio e confere as contagens com o `run_record.json` do validador; o `issues.csv` só tem exemplos (até 5 000 por verificação);
     - resolver as ligações pelos mapeamentos e o banco pela junção temporal com `terminal_assignments`.
 3. **Gold:** `reconciliation`, `exception_queue` e `daily_close`, particionadas ou filtradas por `cutoff_ts`.
 

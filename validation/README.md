@@ -125,6 +125,6 @@ Também ficam registados, sem serem erros: 10 lançamentos sem `bank_id` e 7 500
 
 ## Como isto alimenta o pipeline
 
-- O `issues.csv` dá ao Silver a lista exata de linhas a remover (*replays*) e a pôr em quarentena (conflitos, valores e datas inválidos), com o `source_row_id` de cada uma.
+- As contagens do `run_record.json` são a referência para o Silver. O Silver deteta ele próprio, com as mesmas regras, as linhas a remover (*replays*) e a pôr em quarentena (conflitos, valores e datas inválidos), e tem de chegar aos mesmos números (por exemplo, 9 523 conflitos na release completa). O `issues.csv` só guarda até 5 000 linhas de exemplo por verificação, por isso na release completa não é a lista completa. Em `development_N` está completo.
 - `rows_delivered_by_cutoff` dá ao Databricks contagens de referência: o Bronze filtrado por C1 e C2 tem de ter os mesmos números.
 - Os SHA-256 provam que o Databricks processou exatamente os mesmos ficheiros que foram validados.
