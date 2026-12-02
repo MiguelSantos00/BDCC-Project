@@ -4,8 +4,8 @@ Reads the nine CSV files of a release as plain text (no type inference, so leadi
 zeros survive), checks them against validation/schemas.py and the delivery manifest,
 and writes:
 
-  <output>/run_record.json   counts, checks, profiles and SHA-256 of every input file
-  <output>/issues.csv        one row per problem found, with source_row_id / delivery_id
+  <output-dir>/<run>/run_record.json   counts, checks, profiles and SHA-256 of every input file
+  <output-dir>/<run>/issues.csv        one row per problem found, with source_row_id / delivery_id
 
 Structural errors (missing file, wrong header, unknown delivery, row count different
 from the manifest) make the exit code 2. Data-quality findings (invalid values,
@@ -13,7 +13,7 @@ replays, same-version conflicts, blanks) are expected in this data: they are rep
 for the pipeline to quarantine, and the exit code stays 0.
 
 Usage:
-  python validate.py <input_dir> [--output DIR] [--cutoffs TS [TS ...]] [--max-issues N]
+  python validate.py --input DIR --output-dir DIR --run NAME [--cutoffs TS [TS ...]] [--max-issues N]
 """
 import argparse
 import collections
@@ -277,12 +277,17 @@ def load_manifest(path, issues):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("input_dir", help="folder with the nine CSV files (e.g. development_N or full_N)")
-    ap.add_argument("--output", default="/output", help="where run_record.json and issues.csv are written")
+    ap.add_argument("--input", required=True, help="folder with the nine CSV files (development_N or full_N)")
+    ap.add_argument("--output-dir", required=True, help="results go to <output-dir>/<run>/")
+    ap.add_argument("--run", required=True, help="name of this run, e.g. development or full")
     ap.add_argument("--cutoffs", nargs="*", default=["2026-02-01T08:00:00Z", "2026-02-02T08:00:00Z"],
                     help="reporting cutoffs (C1 C2); rows delivered by each are counted")
     ap.add_argument("--max-issues", type=int, default=5000, help="rows written to issues.csv per table and check")
     a = ap.parse_args()
+    if not os.path.isdir(a.input):
+        sys.exit(f"--input must be a folder with the nine CSV files: {a.input!r} not found")
+    a.output = os.path.join(a.output_dir, a.run)
+    a.input_dir = a.input
 
     os.makedirs(a.output, exist_ok=True)
     started = time.time()
@@ -315,6 +320,7 @@ def main():
     status = "FAIL" if by_severity["error"] else ("PASS_WITH_FINDINGS" if by_severity else "PASS")
 
     record = {
+        "run": a.run,
         "validator_version": VALIDATOR_VERSION,
         "started_at": started_at,
         "duration_seconds": round(time.time() - started, 1),

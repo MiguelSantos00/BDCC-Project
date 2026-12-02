@@ -1,2 +1,0 @@
-# The validator uses only the Python standard library (csv, hashlib, json, re).
-# Nothing to install; this file is kept so the Dockerfile and the deliverable list stay complete.

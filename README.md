@@ -2,7 +2,29 @@
 
 **Prazo:** 11 de dezembro de 2026 · **Grupo:** 6 pessoas · **Ferramentas:** Databricks Free Edition (pipeline e Job) e Docker (validação das fontes)
 
-Este documento resume o enunciado ([BDCC_Project.pdf](BDCC_Project.pdf)), as regras de negócio que temos de aplicar, o que já descobrimos nos dados de desenvolvimento e o plano de trabalho. O diagrama de relações entre as fontes está em [uml_relations.html](uml_relations.html).
+Este documento resume o enunciado ([BDCC_Project.pdf](BDCC_Project.pdf)), as regras de negócio que temos de aplicar, o que já descobrimos nos dados de desenvolvimento e o plano de trabalho. O guia passo a passo, com exemplos reais, está em [GUIA_PRATICO.pdf](GUIA_PRATICO.pdf).
+
+### Estrutura do repositório
+
+```
+README.md / README.pdf      este documento
+GUIA_PRATICO.pdf            o que fazer, passo a passo, com pagamentos reais
+uml_relations.html          diagrama UML das relações entre as 9 fontes
+BDCC_Project.pdf            enunciado
+Dockerfile, .dockerignore   imagem de validação das fontes (ver validation/README.md)
+validation/
+  validate.py, schemas.py   o validador e o esquema esperado de cada ficheiro
+  README.md                 como executar, o que é verificado e resultados
+BDCC_GROUP_N/
+  DATA_DICT.xlsx            dicionário de dados oficial
+  development_N/            9 CSV de desenvolvimento (~17 MB)
+  full_N/                   9 CSV da release completa (~2,5 GB, fora do Git)
+  validation_output/<run>/  run_record.json e issues.csv de cada validação (fora do Git)
+```
+
+O `.gitignore` exclui duas pastas:
+- `full_N/`, porque tem ficheiros até ~850 MB, acima do limite de 100 MB do GitHub. Carrega-se diretamente para o Volume do Databricks.
+- `validation_output/`, porque se regenera ao correr a imagem Docker. Os recibos usados como evidência no relatório têm de ir no zip da entrega.
 
 ---
 
@@ -34,7 +56,7 @@ Depois de uma migração de sistemas, as Finanças deixaram de conseguir associa
 
 | Termo | Definição |
 |---|---|
-| **Dia D** | O dia de pagamento a fechar. Nos dados de desenvolvimento os pedidos são de janeiro de 2026 e as entregas atrasadas chegam a 1 e 2 de fevereiro, por isso supomos **D = 2026-01-31**. A release completa identifica o dia D, e temos de o confirmar lá. |
+| **Dia D** | O dia de pagamento a fechar. Em `development_N` supomos **D = 2026-01-31**: há 1 238 pedidos nesse dia contra ~500 nos outros, e as entregas tardias chegam a 1 e 2 de fevereiro. A release completa identifica o dia D, e temos de o confirmar lá. |
 | **C1** | Primeiro *cutoff*: **D+1 às 08:00 UTC** (2026-02-01T08:00:00Z). |
 | **C2** | Segundo *cutoff*: **D+2 às 08:00 UTC** (2026-02-02T08:00:00Z). Entregas tardias podem mudar a resposta para o mesmo dia D. **Os dois snapshots têm de ser preservados.** |
 | **Janela de investigação** | Os 7 dias que terminam em D (2026-01-25 a 2026-01-31). Serve para seguir casos ainda por resolver no C2. |
@@ -69,7 +91,7 @@ O dicionário de dados ([BDCC_GROUP_N/DATA_DICT.xlsx](BDCC_GROUP_N/DATA_DICT.xls
 | Pasta | Tamanho | Uso |
 |---|---|---|
 | `BDCC_GROUP_N/development_N/` | ~17 MB, ~109 mil linhas | Desenvolver e validar à mão |
-| `BDCC_GROUP_N/full_N/` | ~2,6 GB, milhões de linhas | Execução final, benchmark e Job |
+| `BDCC_GROUP_N/full_N/` | ~2,5 GB, milhões de linhas | Execução final, benchmark e Job |
 
 ### 3.2 Relações
 
@@ -151,14 +173,18 @@ outstanding = expected − settled
 
 ## 5. Problemas de dados já identificados
 
-Encontrados em `development_N`. Temos de os confirmar na release completa.
+Encontrados em `development_N`, com contagens do validador ([validation/README.md](validation/README.md)). Temos de os confirmar na release completa.
 
 | # | Problema | Evidência | Tratamento |
 |---|---|---|---|
 | 1 | Referências de gateway repetidas entre sistemas | `000183535` existe em GW01 e GW04 como pagamentos diferentes (92 casos) | Chave composta `(gateway_system, gateway_reference)` |
 | 2 | `event_id` repetidos entre processadores | 173 `event_id` aparecem em mais do que um `processor_system` | Juntar `capture_event_id` e `related_event_id` sempre com `processor_system` |
-| 3 | Linhas duplicadas por entregas repetidas | 105 chaves de gateway repetidas; 114 mapeamentos PR repetidos; 143 chaves `(processor_system, event_id, version)` repetidas | Remover duplicados exatos antes de qualquer junção; o que sobrar com a mesma versão é conflito (problema 4) |
-| 4 | Factos com várias versões | 38 eventos do processador com `version = 2`; reembolsos v1 = REQUESTED e v2 = COMPLETED | Ficar com a versão mais alta disponível no cutoff; quarentena para conflitos da mesma versão |
+| 3 | Duplicados exatos (*replays*) | gateway 105, processor 103, mappings 114, refunds 11, settlement 100 | Remover antes de qualquer junção (contam uma vez) |
+| 4 | Conflitos na mesma versão | 40 eventos do processador com a mesma chave e versão e `amount_minor` diferente (por exemplo, `PR01/E000142200C1`: 1937 vs 2012) | Quarentena; o pagamento fica como caso de qualidade de dados |
+| 4b | Correções em versão 2 | 38 capturas v2, todas entregues a 2026-02-02T07:00Z: só afetam o C2 (por exemplo, `GW01/000039372` passa de PENDING a MATCHED); reembolsos v1 = REQUESTED e v2 = COMPLETED | Ficar com a versão mais alta disponível no cutoff |
+| 4c | Valores inválidos | 39 capturas com `amount_minor = "not_recorded"` (3 de pagamentos do dia D) | Caso de qualidade de dados; bloqueia o fecho |
+| 4d | Datas inválidas | 46 eventos com `effective_at = 2026-99-99T12:00:00Z` | Caso de qualidade de dados. **Numa comparação de texto com o cutoff estas linhas desaparecem sem aviso** |
+| 4e | Mapeamentos tardios | Mapeamentos entregues a 2026-02-02T07:00Z: lançamentos UNLINKED no C1 passam a ligados no C2 (14 → 10 UNLINKED com data D) | Aplicar o filtro de cutoff também aos mapeamentos |
 | 5 | Lançamentos sem banco | 10 linhas de liquidação com `bank_id` vazio | `UNKNOWN` |
 | 6 | Lançamentos sem ligação | 125 linhas de liquidação sem mapeamento | Estado UNLINKED |
 | 7 | Zeros à esquerda nas referências | `000183535` ≠ `183535` | Ler tudo como texto na camada Bronze |
@@ -180,7 +206,7 @@ Todas com valores inteiros em unidades menores, moedas separadas e referências 
 | **daily_close** | uma linha por cutoff, dia de pagamento, banco e moeda | totais expected, settled e outstanding, contagens por estado, número de casos bloqueantes, decisão SIGN OFF ou HOLD |
 
 ### 6.2 Pacote de código
-- Notebooks e scripts, `Dockerfile`, configuração do Job, dependências e instruções de execução.
+- Notebooks e scripts, `Dockerfile`, configuração do Job, dependências e instruções de execução. O validador só usa a biblioteca padrão do Python, por isso a imagem não instala pacotes; dizê-lo nas instruções.
 - Pipeline e Job em **Databricks Free Edition**. Validação das fontes em **Docker**, localmente ou no Codespaces.
 - Documentação das verificações do Docker: caminhos de entrada e saída, como executar e como os resultados apoiam o pipeline.
 
@@ -221,21 +247,34 @@ Membros do grupo, todo o código e dependências, `Dockerfile`, configuração d
 | Aula | Conteúdo | Onde se aplica |
 |---|---|---|
 | **P1** | Carregar ficheiros para Volumes no Databricks; ler tudo como texto; decidir o que se conta antes de agregar | Ingestão (Bronze) e Q1 |
-| **P2** | Validador em Docker que separa linhas válidas, inválidas e duplicadas e escreve `run_record.json` | Validação das fontes (8.2) |
+| **P2** | Validador em Docker que separa linhas válidas, inválidas e duplicadas e escreve `run_record.json` | Validação das fontes (8.2): mantemos os argumentos `--input`, `--output-dir`, `--run` e o `run_record.json`, mas para 9 ficheiros ligados entre si |
 | **P3** | Benchmark justo: aquecimento, várias execuções, mediana | Q4 |
 | **P4** | CSV vs Parquet vs Parquet particionado por data | Q4 |
 
 ### 8.2 Validação das fontes em Docker
 Feito: [Dockerfile](Dockerfile) e [validation/](validation/). Como executar, o que é verificado e os resultados estão em [validation/README.md](validation/README.md).
 
+```bash
+docker build -t bdcc-validator .
+docker run --rm -v "$PWD/BDCC_GROUP_N/development_N:/input:ro" -v "$PWD/BDCC_GROUP_N/validation_output:/output" bdcc-validator
+```
+
+Resultado em `development_N` (executado com Docker, Python 3.12; recibo em [BDCC_GROUP_N/validation_output/development/](BDCC_GROUP_N/validation_output/development/)): **0 erros estruturais**, todas as entregas batem com o manifesto, e **558 casos de qualidade de dados** (os problemas 3, 4, 4c e 4d da secção 5).
+
+Diferenças em relação ao validador da P2, a justificar no relatório:
+- valida 9 ficheiros e as relações entre eles (manifesto, versões, conflitos, cutoffs), não só um ficheiro;
+- **não escreve cópias limpas dos dados**: produz `issues.csv` com o `source_row_id` de cada problema, e a limpeza é feita no Silver. Escrever cópias duplicaria os 2,5 GB da release completa.
+
 - [x] Cabeçalho com as colunas esperadas, pela ordem esperada.
 - [x] Linhas por `delivery_id` iguais ao `declared_row_count` do manifesto.
 - [x] Timestamps ISO 8601 em UTC; valores inteiros; moedas em {EUR, GBP}; referências como texto (zeros à esquerda preservados).
 - [x] Contagem de duplicados exatos e de conflitos da mesma versão.
 - [x] `run_record.json` com contagens, problemas encontrados e SHA-256 de cada ficheiro de entrada.
-- [x] `Dockerfile` com `COPY` e `ENTRYPOINT`; dados montados em `/data`, resultados em `/output`.
-- [ ] Construir e correr a imagem com Docker (local ou Codespaces) e guardar `validation/output/development_N/`.
-- [ ] Correr sobre `full_N` localmente e guardar `validation/output/full_N/` para a Q1.
+- [x] `Dockerfile` com `COPY` e `ENTRYPOINT`; dados montados em `/input`, resultados em `/output/<run>/` (argumentos `--input`, `--output-dir`, `--run`, como na P2).
+- [x] Datas inválidas, valores não numéricos, duplicados exatos, conflitos e atribuições de terminal sobrepostas, com o `source_row_id` em `issues.csv`.
+- [x] Construir e correr a imagem com Docker e guardar `BDCC_GROUP_N/validation_output/development/`.
+- [ ] Opcional, ideias do validador da P2: escrever primeiro numa pasta temporária e recusar um `--run` que já exista; `program_sha256` e `output_sha256` no recibo; regra `effective_at <= delivered_at` (0 violações em `development_N`).
+- [ ] Correr sobre `full_N` localmente e guardar `BDCC_GROUP_N/validation_output/full/` para a Q1.
 
 ### 8.3 Pipeline no Databricks (arquitetura medallion)
 Um único parâmetro, **`cutoff_ts`**, gera C1 e C2 com o mesmo código.
@@ -243,9 +282,9 @@ Um único parâmetro, **`cutoff_ts`**, gera C1 e C2 com o mesmo código.
 1. **Bronze:** ler os 9 ficheiros como texto, sem transformações, e acrescentar `delivered_at` a partir do manifesto.
 2. **Silver:**
     - filtrar por `delivered_at <= cutoff_ts` e `effective_at <= cutoff_ts`;
-    - converter tipos (timestamps, inteiros) sem perder os zeros à esquerda das referências;
+    - converter tipos (timestamps, inteiros) sem perder os zeros à esquerda das referências; valores e datas que não convertem (`not_recorded`, `2026-99-99`) vão para a quarentena, não são descartados;
     - remover duplicados exatos e ficar com a versão mais alta por chave;
-    - pôr em quarentena os conflitos da mesma versão;
+    - pôr em quarentena os conflitos da mesma versão (o `issues.csv` do validador lista-os);
     - resolver as ligações pelos mapeamentos e o banco pela junção temporal com `terminal_assignments`.
 3. **Gold:** `reconciliation`, `exception_queue` e `daily_close`, particionadas ou filtradas por `cutoff_ts`.
 
@@ -304,7 +343,7 @@ Metodologia:
 Tarefas iniciais para todos:
 
 - [ ] Ler o enunciado, este documento e o `DATA_DICT.xlsx`.
-- [ ] Criar o repositório partilhado no GitHub (também permite usar o Codespaces para o Docker).
+- [ ] Criar o repositório partilhado no GitHub (também permite usar o Codespaces para o Docker). O `.gitignore` já exclui `full_N/` e `validation_output/`.
 - [ ] No Databricks, criar o catálogo, o schema e um Volume, e carregar primeiro `development_N`.
 - [ ] Carregar a release completa **cedo**, porque demora. Se a interface web for lenta, usar `databricks fs cp`.
 
@@ -319,4 +358,5 @@ Cada decisão tem de ficar escrita no relatório, porque pode mudar a resposta �
 - **Movimentos de pagamentos fora da janela de 7 dias:** ficam atribuídos ao dia de pagamento original, mas temos de decidir se aparecem na fila de exceções.
 - **`settlement_due_at` de referência:** um pagamento pode ter vários eventos; propomos usar o da CAPTURE em vigor.
 - **Chave de pagamento:** `(gateway_system, gateway_reference)` mais a moeda. A justificação está nas secções 3.2 e 5.
+- **Pagamentos com dados inválidos ou em conflito** (problemas 4, 4c, 4d): propomos mantê-los na `reconciliation` sem estado calculável, pô-los na `exception_queue` como DATA_QUALITY e marcar HOLD no seu banco e moeda.
 - **Registar todas as suposições** que possam alterar a decisão de fecho.

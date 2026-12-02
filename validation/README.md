@@ -7,14 +7,32 @@ Antes do pipeline no Databricks, este contentor verifica os 9 CSV de uma release
 ```
 Dockerfile               imagem python:3.12-slim; executa validate.py
 .dockerignore            envia só o código para o build (os dados ficam de fora)
-requirements.txt         vazio: só biblioteca padrão
 validation/
   validate.py            as verificações
   schemas.py             colunas, chaves e tipos esperados de cada ficheiro
-  output/<release>/      run_record.json e issues.csv (criados ao executar)
+BDCC_GROUP_N/
+  development_N/         os 9 CSV de desenvolvimento (só leitura)
+  full_N/                os 9 CSV da release completa (só leitura, fora do Git)
+  validation_output/
+    development/         run_record.json e issues.csv (criados ao executar)
+    full/
 ```
 
-**Os dados nunca entram na imagem.** São montados em `/data` (só leitura) e os resultados saem por `/output`. A mesma imagem serve para `development_N` e para `full_N`.
+Os resultados ficam junto dos dados, mas numa pasta própria. Assim nunca se misturam com os ficheiros entregues pelo banco.
+
+**Os dados nunca entram na imagem.** São montados em `/input` (só leitura) e os resultados saem por `/output`. A mesma imagem serve para `development_N` e para `full_N`.
+
+Os argumentos seguem a convenção do validador da aula P2:
+
+| Argumento | Valor por omissão (`CMD`) | Significado |
+|---|---|---|
+| `--input` | `/input` | Pasta com os 9 CSV. Na P2 era um ficheiro; aqui é uma pasta, porque a release tem 9 ficheiros. |
+| `--output-dir` | `/output` | Pasta onde ficam os resultados |
+| `--run` | `development` | Nome da execução; os resultados ficam em `<output-dir>/<run>/` |
+| `--cutoffs` | `2026-02-01T08:00:00Z 2026-02-02T08:00:00Z` | C1 e C2, para contar as linhas entregues até cada um |
+| `--max-issues` | `5000` | Máximo de linhas no `issues.csv` por tabela e verificação (as contagens no recibo são sempre completas) |
+
+Qualquer argumento passado depois do nome da imagem substitui o `CMD` inteiro, por isso é preciso repetir os três obrigatórios.
 
 ## Como executar
 
@@ -28,8 +46,8 @@ docker build -t bdcc-validator .
 
 ```bash
 docker run --rm \
-  -v "$PWD/BDCC_GROUP_N/development_N:/data:ro" \
-  -v "$PWD/validation/output/development_N:/output" \
+  -v "$PWD/BDCC_GROUP_N/development_N:/input:ro" \
+  -v "$PWD/BDCC_GROUP_N/validation_output:/output" \
   bdcc-validator
 ```
 
@@ -37,23 +55,29 @@ docker run --rm \
 
 ```powershell
 docker run --rm `
-  -v "${PWD}/BDCC_GROUP_N/development_N:/data:ro" `
-  -v "${PWD}/validation/output/development_N:/output" `
+  -v "${PWD}/BDCC_GROUP_N/development_N:/input:ro" `
+  -v "${PWD}/BDCC_GROUP_N/validation_output:/output" `
   bdcc-validator
 ```
 
-No Git Bash do Windows, pôr `MSYS_NO_PATHCONV=1` antes de `docker run`, para que `/data` não seja convertido num caminho do Windows.
+No Git Bash do Windows, pôr `MSYS_NO_PATHCONV=1` antes de `docker run`, para que `/input` não seja convertido num caminho do Windows.
 
-**Release completa:** trocar `development_N` por `full_N` nos dois caminhos. `full_N` não está no Git (ver `.gitignore`), por isso no Codespaces só existe `development_N`. A release completa valida-se localmente; demora uns minutos e mostra o progresso a cada milhão de linhas.
+Resultado: `BDCC_GROUP_N/validation_output/development/run_record.json` e `issues.csv`.
 
-**Outros cutoffs** (se o dia D da release completa for outro):
+**Release completa:** montar `full_N` e mudar o nome da execução.
 
 ```bash
-docker run --rm -v ...:/data:ro -v ...:/output bdcc-validator \
-  /data --output /output --cutoffs 2026-02-01T08:00:00Z 2026-02-02T08:00:00Z
+docker run --rm \
+  -v "$PWD/BDCC_GROUP_N/full_N:/input:ro" \
+  -v "$PWD/BDCC_GROUP_N/validation_output:/output" \
+  bdcc-validator --input /input --output-dir /output --run full
 ```
 
-Também corre sem Docker: `python validation/validate.py BDCC_GROUP_N/development_N --output validation/output/development_N`.
+`full_N` não está no Git (ver `.gitignore`), por isso no Codespaces só existe `development_N`. A release completa valida-se localmente; demora uns minutos e mostra o progresso a cada milhão de linhas.
+
+**Outros cutoffs** (se o dia D da release completa for outro): acrescentar `--cutoffs <C1> <C2>` ao comando acima.
+
+Também corre sem Docker: `python validation/validate.py --input BDCC_GROUP_N/development_N --output-dir BDCC_GROUP_N/validation_output --run development`.
 
 ## O que é verificado
 
